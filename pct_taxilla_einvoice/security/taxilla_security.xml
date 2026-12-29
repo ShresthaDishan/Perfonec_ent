@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Taxilla e-Invoicing has its own role hierarchy, fully independent
+         from the accounting groups: Viewer < User < Manager < Administrator.
+         Each role only implies the previous one, never an accounting group.
+         In Odoo 19 the four roles are grouped through a res.groups.privilege. -->
+    <record id="module_category_taxilla" model="ir.module.category">
+        <field name="name">Taxilla e-Invoicing</field>
+        <field name="sequence">40</field>
+    </record>
+
+    <record id="privilege_taxilla" model="res.groups.privilege">
+        <field name="name">Taxilla e-Invoicing</field>
+        <field name="category_id" ref="module_category_taxilla"/>
+    </record>
+
+    <!-- Viewer: read-only access to transmissions and inbound documents -->
+    <record id="group_taxilla_viewer" model="res.groups">
+        <field name="name">Viewer</field>
+        <field name="privilege_id" ref="privilege_taxilla"/>
+        <field name="comment">Read-only access to transmissions and inbound e-invoices.</field>
+    </record>
+
+    <!-- User: can submit documents and create bills from inbound e-invoices -->
+    <record id="group_taxilla_user" model="res.groups">
+        <field name="name">User</field>
+        <field name="privilege_id" ref="privilege_taxilla"/>
+        <field name="implied_ids" eval="[(4, ref('group_taxilla_viewer'))]"/>
+        <field name="comment">Submit documents to Taxilla and create vendor bills from received e-invoices.</field>
+    </record>
+
+    <!-- Manager: full operational access, plus the central configuration -->
+    <record id="group_taxilla_manager" model="res.groups">
+        <field name="name">Manager</field>
+        <field name="privilege_id" ref="privilege_taxilla"/>
+        <field name="implied_ids" eval="[(4, ref('group_taxilla_user'))]"/>
+        <field name="comment">Full access to transmissions, inbound documents and the central e-invoicing configuration.</field>
+    </record>
+
+    <!-- Administrator: the Manager role plus the credentials and secrets -->
+    <record id="group_taxilla_admin" model="res.groups">
+        <field name="name">Administrator</field>
+        <field name="privilege_id" ref="privilege_taxilla"/>
+        <field name="implied_ids" eval="[(4, ref('group_taxilla_manager'))]"/>
+        <field name="comment">Manager rights plus the Taxilla client secret and webhook token.</field>
+    </record>
+
+    <!-- Multi-company record rules: one set per role, never global. -->
+    <record id="taxilla_sync_log_comp_rule" model="ir.rule">
+        <field name="name">Taxilla Sync Log: own company</field>
+        <field name="model_id" ref="model_taxilla_sync_log"/>
+        <field name="global" eval="False"/>
+        <field name="groups" eval="[(4, ref('group_taxilla_viewer'))]"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="taxilla_inbound_comp_rule" model="ir.rule">
+        <field name="name">Taxilla Inbound: own company</field>
+        <field name="model_id" ref="model_taxilla_inbound"/>
+        <field name="global" eval="False"/>
+        <field name="groups" eval="[(4, ref('group_taxilla_viewer'))]"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="taxilla_currency_rate_comp_rule" model="ir.rule">
+        <field name="name">Taxilla Currency Rate: own company</field>
+        <field name="model_id" ref="model_taxilla_currency_rate"/>
+        <field name="global" eval="False"/>
+        <field name="groups" eval="[(4, ref('group_taxilla_viewer'))]"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="taxilla_config_comp_rule" model="ir.rule">
+        <field name="name">Taxilla Config: own company</field>
+        <field name="model_id" ref="model_taxilla_config"/>
+        <field name="global" eval="False"/>
+        <field name="groups" eval="[(4, ref('group_taxilla_manager'))]"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

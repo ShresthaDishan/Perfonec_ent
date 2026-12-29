@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Kanban dashboard: inbound invoices by status -->
+    <record id="view_taxilla_inbound_kanban" model="ir.ui.view">
+        <field name="name">taxilla.inbound.kanban</field>
+        <field name="model">taxilla.inbound</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_dashboard" default_group_by="state" group_create="false">
+                <field name="state"/>
+                <field name="display_name"/>
+                <field name="supplier_name"/>
+                <field name="invoice_date"/>
+                <field name="amount_total"/>
+                <field name="currency_id"/>
+                <templates>
+                    <t t-name="card">
+                        <div class="oe_kanban_global_click">
+                            <div class="o_kanban_record_top">
+                                <div class="oe_kanban_heading">
+                                    <span class="o_kanban_record_title">
+                                        <field name="display_name"/>
+                                    </span>
+                                    <span t-if="record.state.raw_value == 'bill_created'"
+                                          class="badge text-bg-success">Bill Created</span>
+                                    <span t-elif="record.state.raw_value == 'received'"
+                                          class="badge text-bg-warning">Received</span>
+                                    <span t-else=""
+                                          class="badge text-bg-danger">Error</span>
+                                </div>
+                                <t t-if="record.amount_total.raw_value != 0">
+                                    <field name="currency_id"/>
+                                    <field name="amount_total" widget="monetary"
+                                           options="{'currency_field': 'currency_id'}"/>
+                                </t>
+                            </div>
+                            <div class="o_kanban_record_bottom">
+                                <span class="text-muted">
+                                    <field name="supplier_name"/>
+                                    <t t-if="record.invoice_date.raw_value">
+                                        · <field name="invoice_date"/>
+                                    </t>
+                                </span>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_taxilla_inbound_list" model="ir.ui.view">
+        <field name="name">taxilla.inbound.list</field>
+        <field name="model">taxilla.inbound</field>
+        <field name="arch" type="xml">
+            <list string="Inbound Invoices" create="0" delete="0" duplicate="0" multi_edit="0"
+                  decoration-danger="state == 'error'"
+                  decoration-muted="state == 'bill_created'">
+                <header>
+                    <button name="action_create_bill" type="object"
+                            string="Create Bills"/>
+                </header>
+                <field name="invoice_date" optional="show"/>
+                <field name="display_name" string="Reference"/>
+                <field name="supplier_name" string="Supplier"/>
+                <field name="supplier_ref" string="Supplier Ref" optional="show"/>
+                <field name="document_type" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'bill_created'"
+                       decoration-warning="state == 'received'"
+                       decoration-danger="state == 'error'"/>
+                <field name="amount_total" sum="1" string="Total"/>
+                <field name="currency_id" optional="hide"/>
+                <field name="move_id" string="Bill" optional="show"/>
+                <field name="supplier_peppol_id" optional="hide"/>
+                <field name="taxilla_transaction_id" optional="hide"/>
+                <field name="taxilla_status" optional="hide"/>
+                <field name="received_date" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company"
+                       optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_taxilla_inbound_search" model="ir.ui.view">
+        <field name="name">taxilla.inbound.search</field>
+        <field name="model">taxilla.inbound</field>
+        <field name="arch" type="xml">
+            <search string="Inbound Invoices">
+                <field name="display_name" string="Reference"
+                       filter_domain="['|', '|', ('supplier_ref', 'ilike', self), ('instance_identifier', 'ilike', self), ('supplier_name', 'ilike', self)]"/>
+                <field name="supplier_name" string="Supplier"/>
+                <field name="supplier_id"/>
+                <field name="supplier_peppol_id" string="Supplier Peppol ID"/>
+                <field name="move_id" string="Bill"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <filter name="filter_to_create" string="To Create Bill"
+                        domain="[('state', '=', 'received'), ('move_id', '=', False)]"/>
+                <filter name="filter_bill_created" string="Bill Created"
+                        domain="[('state', '=', 'bill_created')]"/>
+                <filter name="filter_errors" string="Errors"
+                        domain="[('state', '=', 'error')]"/>
+                <separator/>
+                <filter name="filter_date" string="Invoice Date"
+                        date="invoice_date"/>
+                <group>
+                    <filter name="group_by_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_by_supplier" string="Supplier"
+                            context="{'group_by': 'supplier_id'}"/>
+                    <filter name="group_by_document_type" string="Document Type"
+                            context="{'group_by': 'document_type'}"/>
+                    <filter name="group_by_currency" string="Currency"
+                            context="{'group_by': 'currency_id'}"/>
+                    <filter name="group_by_invoice_month" string="Invoice Month"
+                            context="{'group_by': 'invoice_date:month'}"/>
+                    <filter name="group_by_company" string="Company"
+                            context="{'group_by': 'company_id'}"
+                            groups="base.group_multi_company"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_taxilla_inbound_form" model="ir.ui.view">
+        <field name="name">taxilla.inbound.form</field>
+        <field name="model">taxilla.inbound</field>
+        <field name="arch" type="xml">
+            <form string="Taxilla Inbound Invoice" delete="0" duplicate="0">
+                <header>
+                    <button name="action_create_bill" type="object"
+                            string="Create Bill" class="oe_highlight"
+                            invisible="state == 'bill_created' or state == 'error'"
+                            confirm="Create the vendor bill from this inbound document?"/>
+                    <button name="action_view_bill" type="object"
+                            string="Open Bill"
+                            invisible="state != 'bill_created' or not move_id"/>
+                    <button name="action_fetch_inbound" type="object"
+                            string="Fetch Inbound" icon="fa-cloud-download"/>
+                    <button name="action_load_manual" type="object"
+                            string="Load Bill Manually" icon="fa-paste"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_log" type="object"
+                                class="oe_stat_button" icon="fa-exchange"
+                                invisible="not log_id">
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Transmission Log</span>
+                            </div>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="display_name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Document">
+                            <field name="supplier_ref" string="Supplier Invoice Ref"/>
+                            <field name="supplier_id" string="Supplier"/>
+                            <field name="invoice_date"/>
+                            <field name="due_date"/>
+                        </group>
+                        <group string="Totals">
+                            <field name="state" widget="badge"/>
+                            <field name="document_type"/>
+                            <field name="currency_id"/>
+                            <field name="amount_untaxed" widget="monetary"/>
+                            <field name="amount_tax" widget="monetary"/>
+                            <field name="amount_total" widget="monetary"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Peppol Parties">
+                            <field name="supplier_peppol_id" string="Supplier Peppol ID"/>
+                            <field name="supplier_trn" string="Supplier TRN"/>
+                            <field name="receiver_peppol_id" string="Receiver Peppol ID"/>
+                        </group>
+                        <group string="Taxilla Transaction">
+                            <field name="taxilla_transaction_id"/>
+                            <field name="taxilla_status"/>
+                            <field name="received_date"/>
+                            <field name="move_id" string="Bill"/>
+                        </group>
+                    </group>
+                    <group string="Instance / Deduplication">
+                        <field name="instance_identifier"/>
+                        <field name="xml_hash"/>
+                    </group>
+                    <group string="Errors"
+                           invisible="not error_message and not error_details">
+                        <field name="error_message" readonly="1"/>
+                        <field name="error_details" readonly="1"/>
+                    </group>
+                    <notebook>
+                        <page string="Received XML" name="payload_xml_page">
+                            <field name="payload_xml" readonly="1"
+                                   nolabel="1" colspan="2"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_taxilla_inbound" model="ir.actions.act_window">
+        <field name="name">Inbound Invoices</field>
+        <field name="res_model">taxilla.inbound</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="search_view_id" ref="view_taxilla_inbound_search"/>
+        <field name="context">{'search_default_group_by_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No inbound invoices yet.
+            </p><p>
+                Invoices received from suppliers over Peppol (pushed to the
+                /taxilla/webhook endpoint or pulled by the sync) appear here.
+                Each document creates exactly one vendor bill - use
+                <b>Load Bill Manually</b> to paste an XML document received
+                out-of-band.
+            </p>
+        </field>
+    </record>
+
+    <!-- Load Bill Manually wizard -->
+    <record id="view_taxilla_inbound_import_form" model="ir.ui.view">
+        <field name="name">taxilla.inbound.import.form</field>
+        <field name="model">taxilla.inbound.import</field>
+        <field name="arch" type="xml">
+            <form string="Load Bill Manually">
+                <group>
+                    <group>
+                        <field name="company_id"/>
+                    </group>
+                </group>
+                <group string="Inbound PINT XML">
+                    <field name="xml_content" nolabel="1"/>
+                </group>
+                <p class="text-muted">
+                    The document is validated, de-duplicated against
+                    previously loaded documents (one bill per document) and
+                    converted into a vendor bill. Matching products are
+                    selected from the UAE PINT item sections; unknown items
+                    are created automatically.
+                </p>
+                <footer>
+                    <button name="action_load_bill" type="object"
+                            string="Load Bill" class="oe_highlight"/>
+                    <button string="Cancel" class="btn-link"
+                            special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

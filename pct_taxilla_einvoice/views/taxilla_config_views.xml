@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Central, manager-only e-invoicing configuration screen.
+         One record per company; every field proxies the matching
+         res.company setting. -->
+    <record id="view_taxilla_config_form" model="ir.ui.view">
+        <field name="name">taxilla.config.form</field>
+        <field name="model">taxilla.config</field>
+        <field name="arch" type="xml">
+            <form string="e-Invoicing Configuration" delete="0" duplicate="0">
+                <header>
+                    <button name="action_pct_license_check" type="object"
+                            string="Check Subscription" icon="fa-key"
+                            class="oe_highlight"/>
+                    <button name="action_taxilla_test_connection" type="object"
+                            string="Test Connection" icon="fa-plug"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_transmissions" type="object"
+                                class="oe_stat_button" icon="fa-exchange">
+                            <field name="transmission_count" widget="statinfo"
+                                   string="Transmissions"/>
+                        </button>
+                        <button name="action_open_errors" type="object"
+                                class="oe_stat_button" icon="fa-exclamation-triangle">
+                            <field name="transmission_error_count" widget="statinfo"
+                                   string="Failed"/>
+                        </button>
+                        <button name="action_open_inbound" type="object"
+                                class="oe_stat_button" icon="fa-download">
+                            <field name="inbound_to_bill_count" widget="statinfo"
+                                   string="To Bill"/>
+                        </button>
+                        <button name="action_open_peppol_partners" type="object"
+                                class="oe_stat_button" icon="fa-id-card-o">
+                            <field name="peppol_partner_count" widget="statinfo"
+                                   string="Peppol Partners"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="company_id"/>
+                        <h1>
+                            <field name="company_id" readonly="1"
+                                   options="{'no_open': True, 'no_create': True}"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Runtime">
+                            <field name="taxilla_enabled"/>
+                            <field name="taxilla_environment"/>
+                            <field name="taxilla_auto_submit"/>
+                            <field name="taxilla_test_mode"/>
+                        </group>
+                        <group string="Identity">
+                            <field name="taxilla_peppol_id"/>
+                            <field name="taxilla_trn"/>
+                            <field name="taxilla_tin"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Subscription" name="subscription">
+                            <group>
+                                <group string="PCT OeSync Subscription">
+                                    <field name="pct_license_key"
+                                           password="True"/>
+                                </group>
+                                <group string="Subscription Status">
+                                    <field name="pct_license_state" widget="badge"
+                                           decoration-success="pct_license_state == 'valid'"
+                                           decoration-warning="pct_license_state in ('unknown', 'exhausted')"
+                                           decoration-danger="pct_license_state in ('invalid', 'disabled', 'client_mismatch')"/>
+                                    <field name="pct_license_client_name"/>
+                                    <field name="pct_license_incoming_text"/>
+                                    <field name="pct_license_outgoing_text"/>
+                                    <field name="pct_license_last_check"/>
+                                    <field name="pct_license_message"/>
+                                </group>
+                            </group>
+                            <div class="text-muted mt16">
+                                A valid, enabled PCT Subscription Key is required to
+                                send or receive documents. It only works with the
+                                Taxilla Client ID assigned to it (Connection tab).
+                                Use <b>Check Subscription</b> to refresh the counters.
+                            </div>
+                            <!-- Subscription check link - external service -->
+                            <a href="https://sales.perfonec.net/"
+                               class="oe_button oe_button--primary oe_button--small"
+                               target="_blank"
+                               style="margin-top: 16px;">
+                                Check Subscription on Sales Portal
+                            </a>
+                        </page>
+
+                        <page string="Connection" name="connection">
+                            <group>
+                                <group string="Taxilla Credentials">
+                                    <field name="taxilla_client_id"/>
+                                    <field name="taxilla_client_secret"
+                                           password="True"/>
+                                    <field name="taxilla_token_url"/>
+                                    <field name="taxilla_outbound_url"/>
+                                </group>
+                                <group string="Endpoints">
+                                    <field name="taxilla_transaction_status_url"/>
+                                    <field name="taxilla_webhook_token"
+                                           password="True"/>
+                                </group>
+                            </group>
+                            <div class="text-muted mt16">
+                                Issued by Taxilla during onboarding - never commit
+                                them to source control. The webhook token protects
+                                the <code>/taxilla/webhook</code> endpoint.
+                            </div>
+                        </page>
+
+                        <page string="Peppol Identity" name="peppol_identity">
+                            <group>
+                                <group string="Sender">
+                                    <field name="taxilla_peppol_id"/>
+                                    <field name="taxilla_trn"/>
+                                    <field name="taxilla_tin"/>
+                                    <field name="taxilla_country_c1"/>
+                                </group>
+                                <group string="Access Point">
+                                    <field name="taxilla_mls_to"/>
+                                    <field name="taxilla_mls_type"/>
+                                    <field name="taxilla_fta_receiver_peppol_id"/>
+                                </group>
+                            </group>
+                            <group string="Predefined Endpoints (PINT-AE 1.5.3)">
+                                <group>
+                                    <field name="taxilla_predefined_endpoint_deemed"/>
+                                    <field name="taxilla_predefined_endpoint_unregistered"/>
+                                </group>
+                                <group>
+                                    <field name="taxilla_predefined_endpoint_export"/>
+                                </group>
+                            </group>
+                            <div class="text-muted">
+                                Deemed supply <code>0235:9900000097</code>, buyer not
+                                subject to e-invoicing <code>0235:9900000098</code>,
+                                exports <code>0235:9900000099</code>.
+                            </div>
+                        </page>
+
+                        <page string="Cross-Currency" name="cross_currency">
+                            <group>
+                                <field name="taxilla_cross_currency"/>
+                            </group>
+                            <div class="text-muted">
+                                <p>
+                                    <b>Off (default):</b> customer invoices are sent
+                                    in their own currency. Nothing is converted.
+                                </p>
+                                <p>
+                                    <b>On:</b> a customer invoice in a currency other
+                                    than AED is converted to <b>AED</b> before it is
+                                    sent to Taxilla. Enter below how many <b>AED</b>
+                                    one unit of each currency is worth (e.g. 1 USD =
+                                    3.6725 AED). A currency whose rate is 0 refuses
+                                    the document.
+                                </p>
+                                <p>
+                                    Received vendor documents are never converted:
+                                    the bill always keeps the currency of the
+                                    received document (an <b>AED</b> document becomes
+                                    an <b>AED</b> bill, even when the company
+                                    currency is USD). Odoo's standard currency rates
+                                    (Accounting &#8594; Configuration &#8594;
+                                    Currencies) convert it into the company
+                                    currency; a missing rate is filled from the
+                                    table below.
+                                </p>
+                            </div>
+                            <field name="taxilla_currency_rate_ids">
+                                <list editable="bottom" delete="0">
+                                    <field name="currency_id"/>
+                                    <field name="rate" string="Rate (1 unit = ? AED)"/>
+                                </list>
+                            </field>
+                        </page>
+
+                        <page string="Document Defaults" name="document_defaults">
+                            <group>
+                                <group string="Payment">
+                                    <field name="taxilla_default_payment_means"/>
+                                    <field name="taxilla_default_payment_means_name"/>
+                                    <field name="taxilla_default_payment_terms"/>
+                                    <field name="taxilla_default_bank_iban"/>
+                                    <field name="taxilla_default_bank_bic"/>
+                                </group>
+                                <group string="Document">
+                                    <field name="taxilla_note"/>
+                                    <field name="taxilla_emit_line_tax_total"/>
+                                </group>
+                            </group>
+                            <div class="text-muted mt16">
+                                These values are used for every document unless the
+                                invoice carries its own value on the
+                                <b>UAE PINT</b> tab.
+                            </div>
+                        </page>
+
+                        <page string="Inbound" name="inbound">
+                            <group>
+                                <group string="Sync from Taxilla">
+                                    <field name="taxilla_org_id"/>
+                                    <field name="taxilla_document_transactions_url"/>
+                                    <field name="taxilla_transaction_stream_url"/>
+                                    <field name="taxilla_inbound_fetch_days"/>
+                                    <field name="taxilla_inbound_fetch_size"/>
+                                </group>
+                                <group string="Line Mapping">
+                                    <field name="taxilla_create_new_product"/>
+                                    <field name="taxilla_track_inventory"/>
+                                    <field name="taxilla_inbound_global_product"
+                                           invisible="taxilla_create_new_product"/>
+                                    <field name="taxilla_inbound_category"/>
+                                </group>
+                            </group>
+                            <div class="mt16">
+                                <button name="action_fetch_inbound" type="object"
+                                        string="Fetch Inbound Documents Now"
+                                        class="btn-link" icon="fa-cloud-download"/>
+                            </div>
+                        </page>
+
+                        <page string="Partner Peppol IDs" name="partners">
+                            <div class="mb-2">
+                                <button name="action_open_peppol_partners" type="object"
+                                        string="Manage Partners" class="btn-link"
+                                        icon="fa-external-link"/>
+                                <span class="text-muted ms-2">
+                                    Customers and suppliers that carry a Peppol
+                                    identifier / TRN. Click a row to edit it.
+                                </span>
+                            </div>
+                            <field name="peppol_partner_ids" nolabel="1" readonly="1">
+                                <list create="0" delete="0" open_form_view="1">
+                                    <field name="name"/>
+                                    <field name="peppol_id"/>
+                                    <field name="vat" string="VAT / TRN"/>
+                                    <field name="taxilla_supplier_peppol_id"
+                                           optional="show"/>
+                                    <field name="country_id" optional="hide"/>
+                                    <field name="taxilla_export" optional="hide"/>
+                                    <field name="taxilla_not_subject_to_einvoicing"
+                                           optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+
+                        <page string="Automation" name="automation">
+                            <group>
+                                <group string="Artifacts">
+                                    <field name="taxilla_auto_fetch_artifact"/>
+                                </group>
+                                <group string="Inbound Webhook">
+                                    <field name="taxilla_webhook_allow_query_token"/>
+                                </group>
+                            </group>
+                            <div class="text-muted">
+                                The webhook token is read from the
+                                <code>X-Webhook-ApiKey</code> or
+                                <code>Authorization: Bearer</code> header.
+                                Enable the URL option only for a legacy
+                                integration that cannot send headers - tokens
+                                in a URL end up in access logs.
+                            </div>
+                        </page>
+                        <page string="Legal Registration" name="legal_registration">
+                            <group>
+                                <group string="PartyLegalEntity (BTAE-15)">
+                                    <field name="taxilla_legal_registration_type"/>
+                                    <!-- Only the fields belonging to the
+                                         selected registration type are shown;
+                                         nothing is shown while none is
+                                         selected. -->
+                                    <field name="taxilla_trade_license"
+                                           invisible="taxilla_legal_registration_type != 'TL'"/>
+                                    <field name="taxilla_authority_name"
+                                           invisible="taxilla_legal_registration_type != 'TL'"/>
+                                    <field name="taxilla_emirates_id"
+                                           invisible="taxilla_legal_registration_type != 'EID'"/>
+                                    <field name="taxilla_passport"
+                                           invisible="taxilla_legal_registration_type != 'PAS'"/>
+                                    <field name="taxilla_passport_country"
+                                           invisible="taxilla_legal_registration_type != 'PAS'"/>
+                                    <field name="taxilla_legal_registration_identifier"
+                                           invisible="taxilla_legal_registration_type != 'CD'"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

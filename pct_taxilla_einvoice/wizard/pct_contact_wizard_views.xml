@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pct_taxilla_contact_wizard_form" model="ir.ui.view">
+        <field name="name">pct.taxilla.contact.wizard.form</field>
+        <field name="model">pct.taxilla.contact.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Subscription Required">
+                <field name="show_number" invisible="1"/>
+                <div class="text-center py-3">
+                    <i class="fa fa-lock fa-3x mb-3" style="color:#723169;"
+                       title="Not subscribed" role="img"/>
+                    <h2 style="color:#723169;">You are not subscribed</h2>
+                    <p class="mb-1">
+                        Contact us to activate UAE e-Invoicing for your company.
+                    </p>
+                    <p class="text-muted mb-0">
+                        Already have a key? Enter it on the Subscription tab,
+                        save, and press Check Subscription.
+                    </p>
+                </div>
+                <div class="alert alert-info text-center mb-0" role="status"
+                     invisible="not show_number">
+                    Call us on
+                    <a href="tel:+97143866199" class="fw-bold fs-4 ms-1">+971 4 386 6199</a>
+                </div>
+                <footer class="justify-content-center">
+                    <button name="action_call" type="object" string="Call"
+                            icon="fa-phone" class="btn-primary"/>
+                    <button name="action_whatsapp" type="object" string="WhatsApp"
+                            icon="fa-whatsapp" class="btn-success"/>
+                    <a href="mailto:sales@perfonec.com?subject=UAE%20e-Invoicing%20subscription%20enquiry&amp;body=Hello%20Perfonec%2C%0A%0AI%20would%20like%20to%20subscribe%20to%20the%20UAE%20e-Invoicing%20(OESync)%20add-on%20for%20Odoo.%20Please%20share%20the%20plans%20and%20next%20steps.%0A"
+                       class="btn btn-secondary" role="button">
+                        <i class="fa fa-envelope me-1" title="Email"/>sales@perfonec.com
+                    </a>
+                    <button string="Close" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

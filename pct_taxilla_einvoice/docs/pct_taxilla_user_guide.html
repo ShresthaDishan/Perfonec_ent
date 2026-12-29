@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>PCT Taxilla e-Invoice User Guide</title>
+<style>
+  @page { size: A4; margin: 17mm 15mm 17mm 15mm; }
+  body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9.5pt; color: #1f2933; line-height: 1.48; }
+  h1 { font-size: 21pt; color: #0b4f6c; margin: 0 0 8px 0; }
+  h2 { font-size: 13pt; color: #0b4f6c; border-bottom: 2px solid #0b4f6c; padding-bottom: 3px; margin-top: 20px; page-break-after: avoid; }
+  h3 { font-size: 10.6pt; color: #1d3557; margin-top: 14px; page-break-after: avoid; }
+  p.lead { color: #52606d; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px 0; font-size: 8.3pt; }
+  th { background: #0b4f6c; color: #fff; text-align: left; padding: 4px 5px; }
+  td { border: 1px solid #cbd2d9; padding: 3px 5px; vertical-align: top; }
+  tr:nth-child(even) td { background: #f5f7fa; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 7.9pt; color: #8b2500; }
+  .note { background: #eef4f8; border-left: 4px solid #0b4f6c; padding: 7px 10px; margin: 10px 0; font-size: 8.7pt; }
+  .warn { background: #fdf3e7; border-left: 4px solid #e08c1c; padding: 7px 10px; margin: 10px 0; font-size: 8.7pt; }
+  .cover { text-align: center; padding-top: 120px; page-break-after: always; }
+  .cover .sub { font-size: 12pt; color: #52606d; margin-top: 10px; }
+  .cover .meta { margin-top: 50px; font-size: 9pt; color: #7b8794; }
+  ol, ul { margin: 4px 0 10px 20px; padding: 0; }
+  li { margin: 2px 0; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>PCT TAXILLA e-INVOICE USER GUIDE</h1>
+  <div class="sub">UAE Peppol PINT e-Invoicing with Odoo</div>
+  <div class="meta">Perfonec Computers LLC</div>
+</div>
+
+<p class="lead">This guide follows a document from configuration to acceptance by the Taxilla Access Point and delivery over the Peppol network, in both directions.</p>
+
+<h2>ARTICLE 1: HOW THE CONNECTOR WORKS</h2>
+<p>The connector turns a posted Odoo document into a UAE PINT (Peppol) message, submits it to the Taxilla Access Point and records the answer. The same module also pulls the invoices your suppliers send you over Peppol and turns each one into a draft vendor bill.</p>
+<ol>
+  <li>Configure once. Company identity, Taxilla credentials, payment defaults and routing live on one screen: Accounting → Taxilla e-Invoicing → Configuration (or Accounting → Configuration → Taxilla e-Invoicing → Configuration).</li>
+  <li>Send sales documents. Post a customer invoice or credit note and press Send to Taxilla. The connector validates it, builds the XML, reserves one outgoing subscription credit and posts it to the Access Point.</li>
+  <li>Send purchase documents. A posted vendor bill or supplier credit note is built as the supplier's own 380/381 and submitted through the same endpoint. Taxilla classifies it as INBOUND from the SBDH sender.</li>
+  <li>Receive supplier documents. Documents pushed to the webhook, pulled by the sync, or pasted with Load Bill Manually become exactly one draft vendor bill each.</li>
+  <li>Monitor. Every attempt is kept in Transmissions with its XML, the Taxilla answer, the Peppol delivery status and any error text.</li>
+</ol>
+<p><b>How it fits together.</b> The connector checks each document before it is sent, so you see any missing information before anything leaves Odoo or uses a credit. It then sends the document to the Taxilla Access Point and records the answer.</p>
+<table>
+  <tr><th style="width:22%">Stage</th><th>What happens</th><th style="width:26%">Where to see it</th></tr>
+  <tr><td>Validate</td><td>UAE PINT-AE mandatory fields and business rules are checked before anything is sent. All problems are listed in one message.</td><td>Pop-up when you press Send to Taxilla</td></tr>
+  <tr><td>Build</td><td>A UBL 2.1 Invoice / CreditNote is generated inside a StandardBusinessDocument (SBDH) envelope.</td><td>Transmission → Submitted XML</td></tr>
+  <tr><td>Submit</td><td>The connector requests the Taxilla token and posts the XML to the Taxilla Access Point.</td><td>Transmission → API Response</td></tr>
+  <tr><td>Accept</td><td>The answer is read: SUCCESS (or any answer that is not an explicit failure) means accepted.</td><td>Taxilla badge on the invoice</td></tr>
+  <tr><td>Deliver</td><td>Peppol delivery is confirmed asynchronously by polling the transaction status; ASP (C3) and FTA (C5) statuses update too.</td><td>Transmission → Delivery Status</td></tr>
+  <tr><td>Receive</td><td>Supplier documents are de-duplicated and converted into draft vendor bills.</td><td>Taxilla e-Invoicing → Inbound Invoices</td></tr>
+</table>
+
+<h2>ARTICLE 2: BEFORE YOU START — WHAT TO COLLECT</h2>
+<p>Have every item below ready before opening the configuration screen. Most delays during onboarding come from a missing TRN, Peppol ID or IBAN.</p>
+<table>
+  <tr><th style="width:30%">Item</th><th style="width:28%">Comes from</th><th>Example / note</th></tr>
+  <tr><td>PCT Subscription Key</td><td>Perfonec (PCT OeSync)</td><td>Required before anything can be sent or received. One key per company; it only works with the Taxilla Client ID assigned to it.</td></tr>
+  <tr><td>Client ID and Client Secret</td><td>Taxilla onboarding</td><td>Used to request the OAuth 2.0 access token. The secret is encrypted and visible to the Administrator role only.</td></tr>
+  <tr><td>Environment</td><td>Taxilla</td><td>UAT (Test) first, then Production after certification.</td></tr>
+  <tr><td>Sender Peppol ID</td><td>Taxilla / FTA registration</td><td>0235:1234567890 (scheme 0235 + 10-digit TIN).</td></tr>
+  <tr><td>VAT Registration Number (TRN)</td><td>FTA</td><td>15 alphanumeric characters starting with 1 and ending with 03.</td></tr>
+  <tr><td>Tax Identification Number (TIN)</td><td>FTA</td><td>10 digits. Used when the company has no TRN.</td></tr>
+  <tr><td>Default IBAN</td><td>Your bank</td><td>Required when the payment means is 30 (credit transfer).</td></tr>
+  <tr><td>Legal registration</td><td>Trade licence / ID</td><td>Type plus number, and the issuing authority for a trade licence; issuing country for a passport.</td></tr>
+</table>
+<p><b>Tip:</b> use UAT and Test Mode for the first invoices. The same data can then be reused in Production without changing anything on the document.</p>
+
+<h2>ARTICLE 3: INSTALL, GRANT ROLES AND ACTIVATE SUBSCRIPTION</h2>
+<ol>
+  <li>Open Apps → Update Apps List, search for PCT Taxilla e-Invoicing and install <b>PCT Taxilla e-Invoicing (UAE Peppol PINT) Connector</b>.</li>
+  <li>Open Settings → Users &amp; Companies → Users, select the user, and in the Taxilla e-Invoicing section choose a role: Viewer, User, Manager or Administrator.</li>
+  <li>Open Accounting → Taxilla e-Invoicing → Configuration. One record exists per company.</li>
+  <li>On the Subscription tab, enter the PCT Subscription Key and press <b>Check Subscription</b>.</li>
+  <li>Confirm the badge shows Valid and note the incoming / outgoing counters on the right (for example "12 of 500 used").</li>
+  <li>At the top of the form, tick <b>e-Invoicing Enabled</b>, choose the <b>Environment</b> (UAT (Test) for now) and leave <b>Test Mode</b> ticked for the first run.</li>
+  <li>Open the Connection tab and enter the Client ID and Client Secret issued by Taxilla.</li>
+  <li>Press <b>Test Connection</b>. A success notification means the credentials and the token endpoint are working.</li>
+  <li>Open the Peppol Identity tab and enter the Sender Peppol ID, the TRN and, when applicable, the TIN. Leave MLS and Country C1 at their defaults unless Taxilla says otherwise.</li>
+  <li>Open Document Defaults and confirm the payment means, the payment means name, the Default IBAN and the invoice note. Leave <b>Emit Line-Level Tax Total</b> unticked. Open Cross-Currency and leave conversion off unless you sell in foreign currencies.</li>
+  <li>Press Save. The module is now active for this company.</li>
+</ol>
+<p>The four roles are independent from the accounting groups:</p>
+<table>
+  <tr><th style="width:18%">Role</th><th>What the user can do</th></tr>
+  <tr><td>Viewer</td><td>See the Taxilla menus, transmissions, inbound documents, conversion rates and identifier history (read-only).</td></tr>
+  <tr><td>User</td><td>Everything a Viewer does, plus Send to Taxilla, Refresh Peppol Status, retry, fetch/load inbound documents and create vendor bills from received e-invoices.</td></tr>
+  <tr><td>Manager</td><td>Full operational access, the Configuration screen and the conversion rates.</td></tr>
+  <tr><td>Administrator</td><td>Everything a Manager does, plus the Client Secret and Webhook Token fields.</td></tr>
+</table>
+<div class="warn"><b>Nobody can delete module records.</b> Transmissions, inbound documents, identifier history, conversion rates and the configuration cannot be deleted by any role — they are the permanent audit trail. Invoices and vendor bills keep Odoo's normal delete rules.</div>
+<div class="note"><b>The subscription key</b> is checked online and must be used with the Client ID assigned to it (otherwise the status is <b>Client ID Not Allowed</b>). One outgoing credit is reserved per submission — including every retry — and one incoming credit per created vendor bill. A failed send or a bill that could not be created gives the credit back, so only successful documents are charged. Test Mode reserves nothing.</div>
+
+<h2>ARTICLE 4: COMPANY SETUP — EVERY FIELD THAT MATTERS</h2>
+<p>The configuration screen is organised in tabs. The table below lists the settings that change what is sent to Taxilla.</p>
+<table>
+  <tr><th style="width:26%">Setting</th><th style="width:16%">Tab</th><th>Effect</th></tr>
+  <tr><td>e-Invoicing Enabled</td><td>Top</td><td>Master switch. Without it every submission is refused.</td></tr>
+  <tr><td>Environment</td><td>Top</td><td>UAT (<code>uat.entransact.taxilla.com</code>) or Production (<code>ae.entransact.taxilla.com</code>). All endpoint URLs follow this choice.</td></tr>
+  <tr><td>Auto-submit on Post</td><td>Top</td><td>The 15-minute auto-sync submits posted customer invoices / credit notes that were never sent.</td></tr>
+  <tr><td>Test Mode</td><td>Top</td><td>Builds and stores the XML, creates a Pending transmission, and makes no API call or credit reservation.</td></tr>
+  <tr><td>Client ID / Client Secret</td><td>Connection</td><td>OAuth 2.0 client-credentials credentials. The secret is encrypted and visible to the Administrator role only.</td></tr>
+  <tr><td>Sender Peppol ID</td><td>Peppol Identity</td><td>SBDH sender and seller endpoint, e.g. 0235:1234567890.</td></tr>
+  <tr><td>TRN / TIN</td><td>Peppol Identity</td><td>Seller tax identifier. TRN wins when both are filled; a TIN alone is sent under the !VAT scheme (company only).</td></tr>
+  <tr><td>MLS_TO / MLS_TYPE / Country C1</td><td>Peppol Identity</td><td>Access Point routing values (0242:000539 / ALWAYS_SEND / AE).</td></tr>
+  <tr><td>FTA Receiver Peppol ID</td><td>Peppol Identity</td><td>Receiver used for exports sent to the FTA (0242:pop000773 in UAT; Production differs).</td></tr>
+  <tr><td>Predefined endpoints</td><td>Peppol Identity</td><td>0235:9900000097 deemed supply, 0235:9900000098 buyer not subject to e-invoicing, 0235:9900000099 exports without a buyer address.</td></tr>
+  <tr><td>Payment Means / Name</td><td>Document Defaults</td><td>UNCL 4461 code on every document (30 = credit transfer).</td></tr>
+  <tr><td>Default IBAN / BIC</td><td>Document Defaults</td><td>Payee account. The IBAN is mandatory when the payment means is 30.</td></tr>
+  <tr><td>Invoice Note</td><td>Document Defaults</td><td>Default cbc:Note; a note on the invoice overrides it.</td></tr>
+  <tr><td>Emit Line-Level Tax Total</td><td>Document Defaults</td><td>Off by default. Leave off — Taxilla rejects documents with the extra line tax block.</td></tr>
+  <tr><td>Cross-Currency Conversion</td><td>Cross-Currency</td><td>Off by default. When on, foreign-currency customer invoices are converted to AED with the rates below; a rate of 0 blocks that currency.</td></tr>
+  <tr><td>Org ID / fetch window / page size</td><td>Inbound</td><td>How the pull-based inbound sync queries Taxilla.</td></tr>
+  <tr><td>Create New Product / Track Inventory / Global Product / Inbound Product Category</td><td>Inbound</td><td>How unmatched supplier lines become products and which expense account is used.</td></tr>
+  <tr><td>Fetch Taxilla PDF after Acceptance / Allow Webhook Token in URL</td><td>Automation</td><td>Attach the Taxilla PDF/XML automatically after acceptance; legacy URL token option (off by default).</td></tr>
+  <tr><td>Legal Registration</td><td>Legal Registration</td><td>Seller PartyLegalEntity identifier: TL, EID, PAS or CD with its number and authority.</td></tr>
+</table>
+<div class="note"><b>Endpoint URLs</b> (token, outbound, transactions, document transactions and the XML stream) are computed from the Environment and cannot be typed. Switch to Production only after Taxilla certifies the UAT flow — and re-check the FTA receiver and MLS values for that environment.</div>
+
+<h2>ARTICLE 5: CUSTOMERS AND SUPPLIERS (PEPPOL MASTER DATA)</h2>
+<ol>
+  <li>Open Contacts and select the customer or supplier company. The fields below appear on company contacts only.</li>
+  <li>Complete the address: Street, City, State (the emirate) and Country. Both a seller and a buyer address are mandatory in the XML.</li>
+  <li>In the UAE e-Invoicing group, enter the Peppol ID, for example 0235:123456789012345. Entering a 15-digit TRN here is accepted: the connector uses its first 10 digits (the TIN) as the electronic address.</li>
+  <li>Keep Peppol Scheme at 0235 and fill the TIN when the contact has one.</li>
+  <li>Fill VAT / TRN Number with the 15-character TRN. For a UAE customer it must start with 1 and end with 03.</li>
+  <li>Tick the flags that apply: Export Invoice (Receiver = FTA), Buyer not subject to UAE e-Invoicing, or set a Supplier Peppol ID (Inbound) when that supplier's participant ID differs from its Peppol ID / TRN.</li>
+  <li>In UAE PINT Legal Registration, choose the type (TL, EID, PAS or CD) and fill the matching number. A trade licence also needs the Registration Authority Name; a passport needs the issuing country. Only the fields for the chosen type are shown.</li>
+  <li>Save. Repeat for every party you invoice or receive invoices from.</li>
+</ol>
+<table>
+  <tr><th style="width:30%">Field</th><th style="width:30%">When ticked / filled</th><th>Effect in the XML</th></tr>
+  <tr><td>Export Invoice (Receiver = FTA)</td><td>Export sales</td><td>The SBDH receiver becomes the FTA participant configured on the company instead of the customer's Peppol ID (or the predefined export endpoint when the buyer has no address).</td></tr>
+  <tr><td>Buyer not subject to UAE e-Invoicing</td><td>Buyer outside the mandate</td><td>The receiver becomes the predefined endpoint 0235:9900000098.</td></tr>
+  <tr><td>Supplier Peppol ID (Inbound)</td><td>Supplier submits under another ID</td><td>Used as the SBDH sender when you submit that supplier's bill; falls back to Peppol ID / TRN / TIN.</td></tr>
+  <tr><td>Peppol ID / VAT / TIN</td><td>Always for UAE parties</td><td>Buyer electronic address, PartyTaxScheme CompanyID and PartyIdentification.</td></tr>
+</table>
+<p><b>Emirates:</b> when the country is AE, the state must be one of the seven emirates and is sent as AUH, DXB, SHJ, UAQ, FUJ, AJM or RAK. This Odoo database stores them as AZ, DU, SH, UQ, FU, AJ or RK; the connector maps them automatically, so select the emirate by name and do not type a free-text state.</p>
+
+<h2>ARTICLE 6: PRODUCTS AND TAXES</h2>
+<ol>
+  <li>Open the product and set UAE PINT Item Type: Goods, Services or Both. The choice decides which classification is mandatory.</li>
+  <li>For Goods, fill Item Classification (HS Code) and keep the scheme at HS. For Services, fill the Service Accounting Code (SAC) and keep the scheme at SAC. Both needs the two.</li>
+  <li>Optionally fill the Item Standard Identifier (GTIN), Country of Origin and item attributes (name:value; name2:value2).</li>
+  <li>On the product's taxes, open the tax and check UAE PINT VAT Category. Leave it on Automatic unless the tax must be forced into a specific category.</li>
+  <li>For an Exempt tax, fill the UAE PINT VAT Exemption Reason Code (DL8.46.1–DL8.46.4) or the reason text; an exempt line without a reason is refused.</li>
+  <li>For a 0% tax used for supplies outside the scope of VAT, use the Out of Scope tax. Such invoices are sent as 480 and their credit notes as 81 automatically.</li>
+  <li>For the profit margin scheme, use a 0% Odoo tax with category N and set PINT VAT Rate (category N) to 5.</li>
+  <li>For reverse-charge (AE) lines, also set the Type of Goods / Services (RCM) on the product and a GTIN (or barcode). The RCM field appears once an AE tax is on the product.</li>
+</ol>
+<table>
+  <tr><th style="width:16%">Category</th><th style="width:22%">Meaning</th><th>What it does in the XML</th></tr>
+  <tr><td>Automatic</td><td>Default</td><td>Derived from the tax amount: greater than 0 → S, 0 → Z, negative → O; the Out of Scope tax is always O.</td></tr>
+  <tr><td>S</td><td>Standard rate</td><td>5% VAT. Any other rate on an S line is refused before submission.</td></tr>
+  <tr><td>Z</td><td>Zero rated</td><td>0% within the scope of VAT (for example zero-rated exports). Stays a 380/381 document.</td></tr>
+  <tr><td>E</td><td>Exempt</td><td>0% with a VAT exemption reason (code or text).</td></tr>
+  <tr><td>O</td><td>Outside scope</td><td>Supply outside the VAT law. An outbound document containing it (or made only of E/O lines) becomes 480 / 81.</td></tr>
+  <tr><td>AE</td><td>VAT reverse charge</td><td>Needs the RCM goods/services type and a GTIN on the line.</td></tr>
+  <tr><td>N</td><td>Standard rate additional VAT</td><td>Profit margin scheme: Odoo tax 0%, reported rate from PINT VAT Rate.</td></tr>
+</table>
+<div class="note">A zero-rated tax is not the same as Out of Scope. Only the Odoo tax named or described as Out of Scope (or a tax whose PINT category is manually set to O) switches the document to 480 / 81. Zero-rated and exempt supplies stay 380 / 381.</div>
+
+<h2>ARTICLE 7: CREATING AND SENDING A CUSTOMER INVOICE</h2>
+<ol>
+  <li>Open Accounting → Customers → Invoices and press New.</li>
+  <li>Select the customer. Billing and shipping addresses are copied from the contact; change the delivery address when the goods go somewhere else.</li>
+  <li>Confirm the Invoice Date and Due Date. A due date is mandatory whenever the total is greater than zero.</li>
+  <li>Add the lines: product, description, quantity, unit of measure, unit price and tax. Every line must carry a VAT tax (a 0% tax is acceptable) so its category and rate can be reported.</li>
+  <li>Open the UAE PINT tab and set the Invoice Transaction Type Code. Leave 00000000 for a standard tax invoice.</li>
+  <li>Fill the Document Header group when needed: invoice note, buyer reference, buyer accounting reference and frequency of billing.</li>
+  <li>For a summary or continuous-supply invoice, fill the Invoicing Period start and end dates (and frequency for summary invoices).</li>
+  <li>Check Payment: payment terms, payment means code and payment means name. Leave them empty to use the company defaults.</li>
+  <li>For exports or cross-border supplies, fill Incoterms and make sure the delivery address is complete and outside the UAE.</li>
+  <li>Use the remaining groups only when they apply: Beneficiary ID / Principal ID (special transaction types), Invoiced Object Identifier, Receipt / Delivery Note, Prepaid Amount and the Document-Level Allowance / Charge.</li>
+  <li>Review the totals and press Post. The Taxilla status becomes Not Submitted.</li>
+  <li>Press <b>Send to Taxilla</b> in the header and confirm. The button is visible on posted invoices and credit notes that are not already accepted or received.</li>
+  <li>Watch the Taxilla smart button: Pending → Accepted by Taxilla, or Validation Error / Submission Error with the reason.</li>
+</ol>
+<table>
+  <tr><th style="width:34%">Field on the UAE PINT tab</th><th>When to fill it</th></tr>
+  <tr><td>Invoice Note</td><td>Free-text note (cbc:Note). Required to disclose the profit margin scheme and to describe a frequency of billing set to Others.</td></tr>
+  <tr><td>Buyer Reference</td><td>Department or employee reference on the buyer side. Falls back to the invoice / partner reference.</td></tr>
+  <tr><td>Buyer Accounting Reference</td><td>The buyer's finance or cost-centre code (cbc:AccountingCost).</td></tr>
+  <tr><td>Frequency of Billing</td><td>BTAE-06. Required on summary invoices; Others needs an invoice note.</td></tr>
+  <tr><td>Invoicing Period Start / End</td><td>Summary invoices, continuous supply and any period-based billing. The end date must not be earlier than the start.</td></tr>
+  <tr><td>Credit Note Reason Code</td><td>Credit notes only. Mandatory; see Article 8.</td></tr>
+  <tr><td>Payment Terms / Means / Name</td><td>Overrides the company defaults for this document.</td></tr>
+  <tr><td>Tax Point Date</td><td>Date VAT becomes chargeable. Must not be later than the invoice issue date.</td></tr>
+  <tr><td>Beneficiary ID / Principal ID</td><td>Only for free trade zone (10000000) and disclosed agent (00000100) transaction types.</td></tr>
+  <tr><td>Incoterms</td><td>Export and cross-border supplies, e.g. FOB, CIF, EXW.</td></tr>
+  <tr><td>Invoiced Object Identifier / Scheme / Type / Description</td><td>When the invoice is based on a PO, contract or subscription. The default scheme is OP and the type code 130. The description is not sent when a reference is given.</td></tr>
+  <tr><td>Receipt Document Reference</td><td>GRN or delivery-receipt number, when one exists.</td></tr>
+  <tr><td>Prepaid Amount / Paid Amount / Amount Due</td><td>Prepaid is entered; paid and amount due are computed from the Odoo residual and checked against the total.</td></tr>
+  <tr><td>Document-Level Allowance / Charge</td><td>One document-level discount or surcharge with its reason, amount and VAT category.</td></tr>
+</table>
+<table>
+  <tr><th style="width:13%">Code</th><th style="width:34%">Use it for</th><th>Also required</th></tr>
+  <tr><td>00000000</td><td>Standard tax invoice (default)</td><td>—</td></tr>
+  <tr><td>10000000</td><td>Free Trade Zone supply</td><td>Beneficiary ID (buyer TRN or TIN)</td></tr>
+  <tr><td>01000000</td><td>Deemed supply</td><td>Predefined endpoint 0235:9900000097</td></tr>
+  <tr><td>00100000</td><td>Profit margin scheme</td><td>Invoice note; every line category N at 0% with PINT rate</td></tr>
+  <tr><td>00010000</td><td>Summary invoice</td><td>Invoicing period and frequency of billing</td></tr>
+  <tr><td>00001000</td><td>Continuous supply</td><td>Invoicing period start and end</td></tr>
+  <tr><td>00000100</td><td>Disclosed agent billing</td><td>Principal ID (TRN/TIN, different from your own TRN)</td></tr>
+  <tr><td>00000010</td><td>Supply through e-commerce</td><td>Delivery address with street, city and emirate</td></tr>
+  <tr><td>00000001</td><td>Exports</td><td>Delivery address outside the UAE; Incoterms recommended</td></tr>
+</table>
+<p><b>What happens when you press Send to Taxilla:</b></p>
+<ol>
+  <li>The document must be posted, of a supported type and the company must be enabled.</li>
+  <li>The connector validates every mandatory field and PINT-AE rule; all problems are shown in one list. Nothing is sent and no credit is used.</li>
+  <li>The Instance Identifier is generated (sender Peppol ID + document number + year) and kept for every retry.</li>
+  <li>The XML is stored on a transmission record; an identifier-history row is added.</li>
+  <li>In Test Mode the flow stops as Pending. Otherwise one outgoing subscription credit is reserved, a token is requested and the XML is posted.</li>
+  <li>An explicit failure status or errorDetails means rejected (credit returned); any other answer means accepted (credit kept).</li>
+  <li>Delivery is confirmed later by the status poll (Processing → Delivered / Delivery Failed, plus C3 and C5 statuses).</li>
+</ol>
+<div class="note">When <b>Auto-submit on Post</b> is enabled, the 15-minute auto-sync submits newly posted invoices and credit notes even if you never press the button. Test Mode still only builds and stores the XML.</div>
+<table>
+  <tr><th style="width:24%">Taxilla status</th><th style="width:36%">Meaning</th><th>What to do</th></tr>
+  <tr><td>Not Submitted</td><td>Posted but never sent.</td><td>Press Send to Taxilla.</td></tr>
+  <tr><td>Pending</td><td>XML stored in Test Mode, or the initial log before the answer.</td><td>Check the transmission; send again when Test Mode is off.</td></tr>
+  <tr><td>Sent</td><td>In flight / handed to the Access Point.</td><td>Wait, then Refresh Peppol Status.</td></tr>
+  <tr><td>Received from Taxilla</td><td>A vendor bill delivered through Taxilla.</td><td>No action; this is an inbound document.</td></tr>
+  <tr><td>Accepted by Taxilla</td><td>The Access Point accepted the document.</td><td>Poll the delivery status until Delivered.</td></tr>
+  <tr><td>Validation Error</td><td>Rejected by a PINT rule.</td><td>Read the error, fix the field, retry the same invoice.</td></tr>
+  <tr><td>Submission Error</td><td>Network, token or HTTP failure.</td><td>Automatic retry every 30 minutes; a manual retry is also available.</td></tr>
+</table>
+
+<h2>ARTICLE 8: CUSTOMER CREDIT NOTES</h2>
+<ol>
+  <li>Open the original customer invoice and press Refund / Credit Note, or create a credit note and select the original invoice in Reversal of. The original invoice number is the preceding-invoice reference.</li>
+  <li>On the UAE PINT tab (reason is next to the Invoice Date) set the Credit Note Reason Code. It is mandatory (IBR-158).</li>
+  <li>Adjust the lines: remove goods that were not returned and change quantities or amounts to match the credit actually given.</li>
+  <li>Confirm the customer, address, taxes and the due date.</li>
+  <li>Post the credit note, then press Send to Taxilla.</li>
+  <li>The document is sent as 381 (or 81 when it carries Out of Scope supplies or only E/O lines) and includes the reason code and the original invoice reference.</li>
+</ol>
+<table>
+  <tr><th style="width:16%">Code</th><th>Meaning</th></tr>
+  <tr><td>DL8.61.1.A</td><td>Supply was cancelled</td></tr>
+  <tr><td>DL8.61.1.B</td><td>Tax treatment of the supply changed</td></tr>
+  <tr><td>DL8.61.1.C</td><td>Consideration was altered (e.g. bad debt relief)</td></tr>
+  <tr><td>DL8.61.1.D</td><td>Goods or services returned to the registrant</td></tr>
+  <tr><td>DL8.61.1.E</td><td>Tax charged or tax treatment applied in error</td></tr>
+  <tr><td>VD</td><td>Volume discount</td></tr>
+</table>
+<div class="warn"><b>Important:</b> an accepted e-invoice cannot be changed. Issue a credit note for the difference and a new invoice for the corrected supply. The preceding invoice reference is mandatory unless the reason code is VD.</div>
+
+<h2>ARTICLE 9: VENDOR BILLS AND SUPPLIER CREDIT NOTES</h2>
+<p>When you must submit a purchase document yourself, the connector builds it as the supplier's own 380/381: the supplier is the SBDH sender and your company is the receiver. Taxilla reads that direction from the sender and records the document as INBOUND, even though it travels through the same submission endpoint.</p>
+<ol>
+  <li>Create the vendor bill or supplier credit note with the supplier's own invoice number in Bill Reference.</li>
+  <li>Make sure the supplier contact has its Peppol ID / TRN and, when it differs, the Supplier Peppol ID (Inbound).</li>
+  <li>Complete the bill lines, taxes and dates exactly as on the supplier document.</li>
+  <li>Post the bill, then press Send to Taxilla.</li>
+  <li>The transmission is listed under Inbound Transmissions and the invoice keeps the status of the submission.</li>
+  <li>For a supplier credit note, set the Credit Note Reason Code and the preceding invoice reference exactly as for a customer credit note.</li>
+</ol>
+<div class="note">The direction is not a setting: it is derived from the document type (in_invoice / in_refund) and the SBDH sender. Never edit the XML to force a direction — Taxilla would classify the document from the sender anyway.</div>
+
+<h2>ARTICLE 10: RECEIVING SUPPLIER E-INVOICES</h2>
+<p>Supplier documents arrive through three routes, all feeding the same pipeline: the webhook, the pull-based sync and the manual paste. Each received document becomes exactly one draft vendor bill.</p>
+<ol>
+  <li>On Configuration → Inbound, review the fetch window (30 days by default) and the page size.</li>
+  <li>Choose the line mapping: Create New Product (on by default), Track Inventory, a Global Product for unmatched lines, and an Inbound Product Category for the expense account.</li>
+  <li><b>Webhook</b> — Taxilla can push supplier documents to <code>https://your-odoo-host/taxilla/webhook</code>. The token is sent in the <code>X-Webhook-ApiKey</code> or <code>Authorization: Bearer</code> header (query token only if the legacy option is enabled in Automation).</li>
+  <li><b>Pull</b> — press <b>Fetch Inbound Documents Now</b> on the Inbound tab, or let the 15-minute auto-sync pull new transactions from Taxilla and download their XML.</li>
+  <li><b>Manual</b> — open Inbound Invoices, press <b>Load Bill Manually</b>, paste the full StandardBusinessDocument XML and press <b>Load Bill</b>.</li>
+  <li>The document appears on the Inbound Invoices dashboard (Received, Bill Created, Error). Open it to inspect the received XML, supplier, totals and transaction IDs.</li>
+  <li>Press <b>Create Bill</b> (or wait for the auto-sync). The draft vendor bill opens for review.</li>
+  <li>Check the supplier, dates, currency, taxes and each line, then post the bill as usual. Posting it does not send anything to Taxilla unless you press Send to Taxilla.</li>
+</ol>
+<table>
+  <tr><th style="width:16%">Order</th><th style="width:24%">Match on</th><th>Detail</th></tr>
+  <tr><td>1</td><td>Product name</td><td>Exact whole-string match against the item name in the XML.</td></tr>
+  <tr><td>2</td><td>Barcode / GTIN</td><td>StandardItemIdentification against barcode or the item standard identifier.</td></tr>
+  <tr><td>3</td><td>Internal reference</td><td>SellersItemIdentification then BuyersItemIdentification against the product's internal reference.</td></tr>
+  <tr><td>4</td><td>HS classification</td><td>ItemClassificationCode against the product's HS code.</td></tr>
+  <tr><td>—</td><td>No match</td><td>A product is created with the PINT item sections filled, or the configured Global Product is used when Create New Product is off.</td></tr>
+</table>
+<div class="note"><b>One document, one bill:</b> de-duplication uses a SHA-256 hash of the received XML (unique per company) and the SBDH Instance Identifier. Re-delivering the same document returns the existing record and bill; a second bill is never created. The bill always keeps the currency of the received document (an AED document becomes an AED bill); Odoo's standard rates convert it to your company currency. Line discounts in the XML become a negative discount line. The supplier's purchase-order reference is kept and linked when the Purchase app is installed.</div>
+<div class="warn"><b>Always review inbound bills before posting.</b> The bill is a faithful copy of what the supplier sent — check prices, taxes, currency and product matching before posting.</div>
+
+<h2>ARTICLE 11: MONITORING, RETRY AND DELIVERY STATUS</h2>
+<ol>
+  <li>Open Accounting → Taxilla e-Invoicing → Outbound Transmissions or Inbound Transmissions.</li>
+  <li>Use the filters (Accepted, In Progress, Errors, Delivery Not Confirmed) and the group-bys (Direction, Status, Delivery, C3/C5, Document Type, Month) to find a document.</li>
+  <li>Open a transmission to see the Peppol envelope (Instance Identifier, Taxilla document ID, message ID, sender and receiver), the attempt count and the errors.</li>
+  <li>Use <b>View XML / Response</b> to inspect the exact payload and the raw Access Point answer.</li>
+  <li>For a Validation Error or Submission Error, press <b>Retry Submission</b>. The retry keeps the same Instance Identifier and reserves another outgoing credit, which is returned again if it fails.</li>
+  <li>The scheduled action <i>Taxilla: Retry failed e-invoice submissions</i> runs every 30 minutes for Pending and Error transmissions, until five attempts have been recorded. Validation Errors are not retried automatically — fix the document first.</li>
+  <li>Press <b>Refresh Peppol Status</b> to poll delivery. The status moves from Processing to Delivered, or to Delivery Failed with the failing steps. The ASP (C3) and FTA (C5) badges update at the same time.</li>
+  <li>Press the <b>Taxilla PDF</b> button on the transmission (or <b>Download Taxilla PDF/XML</b> on the invoice) to attach the Taxilla-rendered artifact. Enable auto-fetch on Configuration → Automation to do it after acceptance.</li>
+  <li>Use Action → Export Transmissions to Excel for a monthly reconciliation file.</li>
+</ol>
+<div class="note"><b>Success is two steps:</b> an accepted submission only means the Access Point took the document. End-to-end success is Delivery Status = Delivered, confirmed by the status poll. Check the delivery column before closing a period.</div>
+
+<h2>ARTICLE 12: SPECIAL SCENARIOS</h2>
+<table>
+  <tr><th style="width:24%">Scenario</th><th>What to do / know</th></tr>
+  <tr><td><b>Exports</b></td><td>Use transaction type 00000001 or tick Export Invoice (Receiver = FTA). The delivery address must be complete and outside the UAE (IBR-152-AE). The receiver is the FTA participant for an export-flagged customer with a Peppol address; otherwise the predefined endpoint 0235:9900000099 is used. Fill the Incoterms.</td></tr>
+  <tr><td><b>Free trade zone</b></td><td>Use 10000000 and enter the Beneficiary ID (buyer TRN or TIN) on the UAE PINT tab.</td></tr>
+  <tr><td><b>Deemed supply</b></td><td>Use 01000000. The document is routed to the predefined endpoint 0235:9900000097.</td></tr>
+  <tr><td><b>Disclosed agent</b></td><td>Use 00000100 and fill the Principal ID. It must be the principal's own TRN or TIN and must differ from your company TRN.</td></tr>
+  <tr><td><b>Summary and continuous supply</b></td><td>Summary invoices (00010000) need the period and a billing frequency; continuous supply (00001000) needs both period dates. Others requires a note.</td></tr>
+  <tr><td><b>Cross-currency</b></td><td>Off by default: documents keep their currency. When Cross-Currency Conversion is on, foreign-currency customer invoices are converted to AED at the rates on the Cross-Currency tab; a currency with rate 0 is refused. Received bills are never converted and keep the document currency.</td></tr>
+  <tr><td><b>Out of scope</b></td><td>Invoices using the Out of Scope tax (or made only of exempt/outside-scope lines) are sent as 480 / 81 automatically.</td></tr>
+  <tr><td><b>Encrypted credentials</b></td><td>The Client Secret and Webhook Token are stored encrypted in the database; only the Administrator role sees them in clear text on screen.</td></tr>
+</table>
+
+<h2>ARTICLE 13: COMMON ERRORS AND RESOLUTIONS</h2>
+<table>
+  <tr><th style="width:30%">Error / symptom</th><th style="width:24%">Cause</th><th>Resolution</th></tr>
+  <tr><td>"The document must be posted before it can be submitted"</td><td>The invoice or bill is still a draft.</td><td>Post it first; the button only works on posted documents.</td></tr>
+  <tr><td>"Taxilla e-Invoicing is not enabled for company …"</td><td>Enabled is unticked on the configuration.</td><td>Tick e-Invoicing Enabled and save.</td></tr>
+  <tr><td>"Buyer Peppol ID or VAT/TRN is required"</td><td>The customer has neither a Peppol ID nor a TRN/TIN.</td><td>Fill Peppol ID and/or VAT on the contact.</td></tr>
+  <tr><td>"country subdivision must be one of AUH, DXB, SHJ…"</td><td>The state is not one of the seven emirates.</td><td>Select the emirate by name on the contact or delivery address.</td></tr>
+  <tr><td>"not a valid UAE TRN"</td><td>TRN is not 15 characters starting with 1 and ending with 03.</td><td>Correct it from the FTA certificate. Foreign buyers must not carry a UAE TRN.</td></tr>
+  <tr><td>"standard-rated VAT must be 5.00%"</td><td>An S-category line uses a different rate.</td><td>Use a 5% tax, or set the correct PINT category.</td></tr>
+  <tr><td>"Payment account identifier (IBAN) is required … (IBR-192-AE)"</td><td>Payment means is 30 and no IBAN is configured.</td><td>Enter the Default IBAN on Configuration → Document Defaults.</td></tr>
+  <tr><td>"Credit note reason code is mandatory"</td><td>No reason selected on the UAE PINT tab.</td><td>Choose one of the six reasons.</td></tr>
+  <tr><td>"Preceding invoice reference is mandatory"</td><td>The credit note is not linked to the original invoice.</td><td>Set Reversal of, or use VD when it is a volume discount.</td></tr>
+  <tr><td>"Exports require a delivery address … (IBR-152-AE)"</td><td>The export has an incomplete delivery address.</td><td>Complete street, city, state and country on the delivery partner.</td></tr>
+  <tr><td>"Export delivery country must not be 'AE'"</td><td>The export flag or transaction type is wrong for a UAE delivery.</td><td>Correct the flag or the delivery country.</td></tr>
+  <tr><td>"Instance Identifier … is already used by …"</td><td>The same identifier was already accepted for another document.</td><td>Check the earlier transmission; regenerate only when it is a different document.</td></tr>
+  <tr><td>"invalid_client : Invalid client details"</td><td>Wrong Client ID or Secret.</td><td>Re-enter them on the Connection tab and press Test Connection.</td></tr>
+  <tr><td>"Document instance identifier '' already exists" (from Taxilla)</td><td>Duplicate submission with a changed identifier.</td><td>Resubmit the failed document with its stored identifier.</td></tr>
+  <tr><td>Subscription refused (invalid, disabled or limit reached)</td><td>The key is invalid, the subscription is off, or credits are used up.</td><td>Press Check Subscription, renew the subscription, or wait for Perfonec to raise the limit. Failed documents are not charged.</td></tr>
+  <tr><td>"The PCT subscription cannot be used with this Taxilla Client ID"</td><td>The Client ID does not match the subscription.</td><td>Enter the Client ID assigned to the subscription and re-check.</td></tr>
+  <tr><td>"This document was already received …"</td><td>The inbound XML was loaded before.</td><td>Open the existing bill from Inbound Invoices instead of reloading.</td></tr>
+  <tr><td>Taxilla Validation Error with a rule code</td><td>A PINT rule rejected the document.</td><td>Read errorDetails / error summary, fix the named field and retry.</td></tr>
+  <tr><td>"The PCT Taxilla service cannot be reached"</td><td>Odoo cannot reach the Taxilla service.</td><td>Check the server's internet connection / firewall and retry.</td></tr>
+</table>
+<p><b>System monitoring and success confirmation:</b> check Outbound / Inbound Transmissions periodically. A document is fully successful when the transmission is Success and its Delivery Status is Delivered, with the Taxilla PDF attached. Reconcile the subscription counters against your monthly volume.</p>
+
+<p class="lead" style="margin-top:18px; font-size:8.4pt;">Reference: Peppol PINT-AE BIS (POAC 2025-Q2) and the UAE Ministry of Finance "UAE Electronic Invoice — Mandatory Fields" list.</p>
+
+</body>
+</html>
