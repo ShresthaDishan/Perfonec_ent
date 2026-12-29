@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ir_cron_taxilla_retry" model="ir.cron">
+        <field name="name">Taxilla: Retry failed e-invoice submissions</field>
+        <field name="model_id" ref="model_account_move"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_taxilla_retry()</field>
+        <field name="interval_number">30</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
+
+    <record id="ir_cron_taxilla_auto_sync" model="ir.cron">
+        <field name="name">Taxilla: Auto-sync (inbound bills + outbound submissions)</field>
+        <field name="model_id" ref="model_taxilla_inbound"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_auto_sync()</field>
+        <field name="interval_number">15</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
+</odoo>

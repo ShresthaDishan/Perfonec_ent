@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Menu entry for the central configuration screen: a server action so
+         the configuration record of the current company is always the one
+         opened (taxilla.config is one record per company). -->
+    <record id="action_taxilla_config" model="ir.actions.server">
+        <field name="name">e-Invoicing Configuration</field>
+        <field name="model_id" ref="model_taxilla_config"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open_config()</field>
+    </record>
+
+    <!-- Separate top-level menu of the Accounting app, placed to the right
+         of Configuration (NOT inside it). Visible to every Taxilla role
+         (Viewer and up); the individual entries below are restricted by
+         role. The parent and sequence below are the Community defaults; the
+         function call at the end of this file re-applies "same bar as
+         Configuration, just after it" on every install / update, so it also
+         works when another app (e.g. Enterprise Accounting) moves the
+         Configuration menu to a different parent. -->
+    <menuitem id="menu_taxilla_root" name="Taxilla E-Invoicing"
+              parent="account.menu_finance" sequence="110"
+              groups="pct_taxilla_einvoice.group_taxilla_viewer"/>
+
+    <menuitem id="menu_taxilla_sync_log" name="Outbound Transmissions"
+              parent="menu_taxilla_root" action="action_taxilla_sync_log_outbound"
+              sequence="10"/>
+
+    <menuitem id="menu_taxilla_sync_log_inbound" name="Inbound Transmissions"
+              parent="menu_taxilla_root" action="action_taxilla_sync_log_inbound"
+              sequence="15"/>
+
+    <menuitem id="menu_taxilla_inbound" name="Inbound Invoices"
+              parent="menu_taxilla_root" action="action_taxilla_inbound"
+              sequence="20"/>
+
+    <!-- Central configuration: Manager and Administrator only -->
+    <menuitem id="menu_taxilla_settings" name="Configuration"
+              parent="menu_taxilla_root" action="action_taxilla_config"
+              sequence="90"
+              groups="pct_taxilla_einvoice.group_taxilla_manager"/>
+
+    <function model="taxilla.config" name="_pct_place_menu"/>
+</odoo>

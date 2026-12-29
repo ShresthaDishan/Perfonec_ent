@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_move_form_taxilla" model="ir.ui.view">
+        <field name="name">account.move.form.taxilla</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <!-- Submission button in the header -->
+            <xpath expr="//header" position="inside">
+                <button name="action_send_to_taxilla" type="object"
+                        string="Send to Taxilla" class="oe_highlight"
+                        icon="fa-paper-plane"
+                        invisible="state != 'posted' or taxilla_state in ('success', 'received')"
+                        groups="pct_taxilla_einvoice.group_taxilla_user"
+                        confirm="Submit this document to the Taxilla (UAE Peppol PINT) Access Point?"/>
+                <button name="action_taxilla_refresh_status" type="object"
+                        string="Refresh Peppol Status" icon="fa-refresh"
+                        invisible="state != 'posted' or not taxilla_log_ids"
+                        groups="pct_taxilla_einvoice.group_taxilla_user"/>
+            </xpath>
+
+            <!-- Smart button + status on the button box -->
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_taxilla_view_logs" type="object"
+                        class="oe_stat_button" icon="fa-paper-plane"
+                        context="{'active_test': False}"
+                        invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')">
+                    <div class="o_stat_info">
+                        <field name="taxilla_state" widget="badge" readonly="1"
+                               decoration-success="taxilla_state in ('success', 'received')"
+                               decoration-warning="taxilla_state in ('pending','sent')"
+                               decoration-danger="taxilla_state in ('error','validation_error')"
+                               string="Taxilla"/>
+                        <span class="o_stat_text">Taxilla</span>
+                    </div>
+                </button>
+            </xpath>
+
+            <!-- Main body: only what is relevant for this document.
+                 * status / PINT type / instance id: once the document is
+                   posted (nothing to show on a draft);
+                 * transaction type: documents that can be submitted
+                   (not received ones);
+                 * credit note reason: credit notes only. -->
+            <xpath expr="//field[@name='invoice_date']" position="after">
+                <field name="taxilla_transaction_type"
+                       invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or taxilla_state == 'received'"/>
+                <field name="taxilla_credit_note_reason"
+                       invisible="move_type not in ('out_refund', 'in_refund')"/>
+                <field name="taxilla_instance_identifier"
+                       invisible="not taxilla_instance_identifier"/>
+                <field name="taxilla_is_export" invisible="1"/>
+            </xpath>
+
+            <!-- UAE PINT document metadata (notebook page on invoice form).
+                 Target the MAIN notebook (the one holding the 'Invoice Lines'
+                 page) - view_move_form also contains a smaller line-level
+                 notebook earlier in the document.
+                 Fields that are only needed for one transaction type are
+                 hidden until that type is selected. -->
+            <xpath expr="//notebook[page[@id='invoice_tab']]" position="inside">
+                <page string="UAE PINT" name="taxilla_pint_page"
+                      invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or taxilla_state == 'received'">
+                    <group>
+                    <group string="Taxilla Status">
+                            <field name="taxilla_state" string="Taxilla Status" readonly="1"
+                                   invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or state == 'draft'"/>
+                            <field name="taxilla_c3_status" string="ASP Status (C3)" readonly="1"
+                                   widget="badge"
+                                   decoration-success="taxilla_c3_status == 'success'"
+                                   decoration-warning="taxilla_c3_status == 'processing'"
+                                   decoration-danger="taxilla_c3_status == 'failed'"
+                                   invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or state == 'draft'"/>
+                            <field name="taxilla_c5_status" string="FTA Status (C5)" readonly="1"
+                                   widget="badge"
+                                   decoration-success="taxilla_c5_status == 'success'"
+                                   decoration-warning="taxilla_c5_status == 'processing'"
+                                   decoration-danger="taxilla_c5_status == 'failed'"
+                                   invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or state == 'draft'"/>
+                            <field name="taxilla_document_type" string="PINT Type"
+                                   invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund') or state == 'draft'"/>
+                    </group>
+                        <group string="Document Header">
+                            <field name="taxilla_note"/>
+                            <field name="taxilla_buyer_reference"/>
+                            <field name="taxilla_buyer_accounting_reference"/>
+                            <!-- Summary invoice only (VAL-027) -->
+                            <field name="taxilla_frequency_of_billing"
+                                   invisible="taxilla_transaction_type != '00010000' and not taxilla_frequency_of_billing"
+                                   required="taxilla_transaction_type == '00010000'"/>
+                        </group>
+                        <!-- Summary invoice / continuous supply only -->
+                        <group string="Invoicing Period"
+                               invisible="taxilla_transaction_type not in ('00010000', '00001000') and not taxilla_invoice_period_start and not taxilla_invoice_period_end">
+                            <field name="taxilla_invoice_period_start"
+                                   required="taxilla_transaction_type == '00001000'"/>
+                            <field name="taxilla_invoice_period_end"
+                                   required="taxilla_transaction_type == '00001000'"/>
+                        </group>
+                    </group>
+
+                    <!-- Free trade zone / disclosed agent / exports only -->
+                    <group string="Special Transaction Details"
+                           invisible="taxilla_transaction_type not in ('10000000', '00000100') and not taxilla_is_export and not taxilla_incoterms">
+                        <field name="taxilla_beneficiary_id"
+                               invisible="taxilla_transaction_type != '10000000'"
+                               required="taxilla_transaction_type == '10000000'"/>
+                        <field name="taxilla_principal_id"
+                               invisible="taxilla_transaction_type != '00000100'"
+                               required="taxilla_transaction_type == '00000100'"/>
+                        <field name="taxilla_incoterms"
+                               invisible="not taxilla_is_export and not taxilla_incoterms"/>
+                    </group>
+
+                    <group>
+                        <group string="Payment">
+                            <field name="taxilla_payment_terms"/>
+                            <field name="taxilla_payment_means_code"/>
+                            <field name="taxilla_payment_means_name"/>
+                        </group>
+                        <group string="Tax Point">
+                            <field name="taxilla_tax_point_date"/>
+                        </group>
+                    </group>
+
+                    <group string="Additional Document (Invoiced Object)">
+                        <field name="taxilla_additional_doc_reference"/>
+                        <!-- Scheme / type only matter once a reference is
+                             given; the description is NOT emitted together
+                             with a reference (IBR-072). -->
+                        <field name="taxilla_additional_doc_scheme"
+                               invisible="not taxilla_additional_doc_reference"/>
+                        <field name="taxilla_additional_doc_type"
+                               invisible="not taxilla_additional_doc_reference"/>
+                        <field name="taxilla_additional_doc_description"
+                               invisible="taxilla_additional_doc_reference"/>
+                    </group>
+                    <group string="Receipt / Delivery Note">
+                        <field name="taxilla_receipt_doc_ref"/>
+                    </group>
+
+                    <group string="Prepaid / Settlement">
+                        <field name="taxilla_prepaid_amount"/>
+                        <field name="taxilla_paid_amount" invisible="state != 'posted'"/>
+                        <field name="taxilla_amount_due" invisible="state != 'posted'"/>
+                        <field name="taxilla_payment_state" invisible="state != 'posted'"/>
+                        <button name="action_taxilla_download_artifact"
+                                type="object" string="Download Taxilla PDF/XML"
+                                class="btn-link"
+                                invisible="not taxilla_log_ids"
+                                groups="pct_taxilla_einvoice.group_taxilla_user"/>
+                    </group>
+
+                    <!-- Only the amount is shown until a document-level
+                         allowance / charge is actually entered. -->
+                    <group string="Document-Level Allowance / Charge">
+                        <field name="taxilla_doc_charge_amount"/>
+                        <field name="taxilla_doc_charge_indicator"
+                               invisible="not taxilla_doc_charge_amount"/>
+                        <field name="taxilla_doc_charge_reason_code"
+                               invisible="not taxilla_doc_charge_amount"/>
+                        <field name="taxilla_doc_charge_reason"
+                               invisible="not taxilla_doc_charge_amount"/>
+                        <field name="taxilla_doc_charge_percent"
+                               invisible="not taxilla_doc_charge_amount"/>
+                        <field name="taxilla_doc_charge_base_amount"
+                               invisible="not taxilla_doc_charge_amount"/>
+                        <field name="taxilla_doc_charge_vat_category"
+                               invisible="not taxilla_doc_charge_amount"/>
+                        <field name="taxilla_doc_charge_vat_rate"
+                               invisible="not taxilla_doc_charge_amount"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Invoices / credit notes / bills list views (the out-invoice,
+         out-credit-note and in-invoice lists all inherit this base list):
+         the three Taxilla statuses next to the payment status, and the
+         bulk "Send to Taxilla" button that appears once rows are selected. -->
+    <record id="view_invoice_tree_taxilla" model="ir.ui.view">
+        <field name="name">account.invoice.list.taxilla</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list/header" position="inside">
+                <button name="action_send_to_taxilla_selected" type="object"
+                        string="Send to Taxilla"
+                        groups="pct_taxilla_einvoice.group_taxilla_user"
+                        confirm="Send the selected documents that are not yet sent to the Taxilla (UAE Peppol PINT) Access Point?"/>
+            </xpath>
+            <xpath expr="//field[@name='status_in_payment']" position="after">
+                <field name="taxilla_state" string="Taxilla Status"
+                       widget="badge" optional="show" readonly="1"
+                       decoration-success="taxilla_state in ('success', 'received')"
+                       decoration-warning="taxilla_state in ('pending', 'sent')"
+                       decoration-danger="taxilla_state in ('error', 'validation_error')"
+                       column_invisible="context.get('default_move_type') not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')"/>
+                <field name="taxilla_c3_status" string="ASP Status (C3)"
+                       widget="badge" optional="show" readonly="1"
+                       decoration-success="taxilla_c3_status == 'success'"
+                       decoration-warning="taxilla_c3_status == 'processing'"
+                       decoration-danger="taxilla_c3_status == 'failed'"
+                       column_invisible="context.get('default_move_type') not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')"/>
+                <field name="taxilla_c5_status" string="FTA Status (C5)"
+                       widget="badge" optional="show" readonly="1"
+                       decoration-success="taxilla_c5_status == 'success'"
+                       decoration-warning="taxilla_c5_status == 'processing'"
+                       decoration-danger="taxilla_c5_status == 'failed'"
+                       column_invisible="context.get('default_move_type') not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_account_invoice_filter_taxilla" model="ir.ui.view">
+        <field name="name">account.invoice.select.taxilla</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_invoice_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='journal_id']" position="after">
+                <filter name="taxilla_not_sent" string="Taxilla: Not Sent"
+                        domain="[('move_type', 'in', ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')), ('state', '=', 'posted'), ('taxilla_state', 'in', ('draft', 'error', 'validation_error'))]"/>
+                <filter name="taxilla_c3_failed" string="ASP (C3) Failed"
+                        domain="[('taxilla_c3_status', '=', 'failed')]"/>
+                <filter name="taxilla_c5_failed" string="FTA (C5) Failed"
+                        domain="[('taxilla_c5_status', '=', 'failed')]"/>
+                <separator/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

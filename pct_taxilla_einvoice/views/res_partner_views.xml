@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_taxilla" model="ir.ui.view">
+        <field name="name">res.partner.form.taxilla</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group['1']" position="inside">
+            <group string="UAE e-Invoicing">
+                <field name="peppol_id"
+                       invisible="not is_company"/>
+                <field name="peppol_scheme" invisible="not is_company"/>
+                <field name="taxilla_tin"
+                       invisible="not is_company"/>
+                <field name="taxilla_export" invisible="not is_company"/>
+                <field name="taxilla_not_subject_to_einvoicing"
+                       string="Buyer not subject to UAE e-Invoicing"
+                       invisible="not is_company"/>
+                <field name="taxilla_supplier_peppol_id"
+                       string="Supplier Peppol ID (Inbound)"
+                       invisible="not is_company"/>
+              </group>
+              <group string="UAE PINT Legal Registration"
+                           invisible="not is_company">
+                <field name="taxilla_legal_registration_type"/>
+                <!-- Only the fields belonging to the selected registration
+                     type are shown; nothing is shown while none is
+                     selected. -->
+                <field name="taxilla_trade_license"
+                       invisible="taxilla_legal_registration_type != 'TL'"/>
+                <field name="taxilla_authority_name"
+                       invisible="taxilla_legal_registration_type != 'TL'"/>
+                <field name="taxilla_emirates_id"
+                       invisible="taxilla_legal_registration_type != 'EID'"/>
+                <field name="taxilla_passport"
+                       invisible="taxilla_legal_registration_type != 'PAS'"/>
+                <field name="taxilla_passport_country"
+                       invisible="taxilla_legal_registration_type != 'PAS'"/>
+                <field name="taxilla_legal_registration_identifier"
+                       invisible="taxilla_legal_registration_type != 'CD'"/>
+              </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_partner_list_taxilla" model="ir.ui.view">
+        <field name="name">res.partner.list.taxilla</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list//field[@name='vat']" position="after">
+                <field name="peppol_id" string="Peppol ID" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

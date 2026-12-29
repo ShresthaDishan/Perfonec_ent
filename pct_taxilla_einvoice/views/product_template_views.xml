@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_product_template_form_taxilla" model="ir.ui.view">
+        <field name="name">product.template.form.taxilla</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_only_form_view"/>
+        <field name="arch" type="xml">
+            <!-- Same pattern as the built-in 'variants' page: insert a new
+                 page right after the 'General Information' page of the
+                 notebook inherited from product.product_template_form_view. -->
+            <xpath expr="//page[@name='general_information']" position="after">
+                <page string="UAE PINT" name="taxilla_pint_page">
+                    <field name="taxilla_rcm_applicable" invisible="1"/>
+                    <group>
+                        <group string="Item Classification (UAE PINT)">
+                            <field name="taxilla_item_type"/>
+                            <!-- Goods / Both: HS code (IBR-184/186) -->
+                            <field name="taxilla_item_classification"
+                                   invisible="taxilla_item_type not in ('G', 'B') and not taxilla_item_classification"
+                                   required="taxilla_item_type in ('G', 'B')"/>
+                            <field name="taxilla_item_classification_scheme"
+                                   invisible="not taxilla_item_classification"/>
+                            <!-- Services / Both: SAC (IBR-185/186) -->
+                            <field name="taxilla_service_accounting_code"
+                                   invisible="taxilla_item_type not in ('S', 'B') and not taxilla_service_accounting_code"
+                                   required="taxilla_item_type in ('S', 'B')"/>
+                            <field name="taxilla_service_accounting_scheme"
+                                   invisible="not taxilla_service_accounting_code"/>
+                            <field name="taxilla_item_standard_identifier"/>
+                        </group>
+                        <group string="Origin &amp; Reverse Charge">
+                            <field name="taxilla_country_of_origin"/>
+                            <!-- Reverse-charge (AE) taxes only (IBR-166) -->
+                            <field name="taxilla_goods_services_type"
+                                   invisible="not taxilla_rcm_applicable and not taxilla_goods_services_type"/>
+                            <field name="taxilla_item_attributes"/>
+                        </group>
+                    </group>
+                    <p class="text-muted">
+                        These fields feed the PINT Item block. Goods need an
+                        HS code, Services a SAC, Both need both. The Type of
+                        Goods / Services appears once a Reverse charge (AE)
+                        tax is set on the product.
+                    </p>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
