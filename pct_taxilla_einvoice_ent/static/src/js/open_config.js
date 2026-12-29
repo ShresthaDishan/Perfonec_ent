@@ -13,4 +13,4 @@ async function openConfigWithContact(env, action) {
 
 registry
     .category("actions")
-    .add("pct_taxilla_einvoice.open_config", openConfigWithContact);
+    .add("pct_taxilla_einvoice_ent.open_config", openConfigWithContact);

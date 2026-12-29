@@ -44,7 +44,7 @@ sent to Perfonec servers, which build the XML and call Taxilla.
     ],
     'assets': {
         'web.assets_backend': [
-            'pct_taxilla_einvoice/static/src/js/open_config.js',
+            'pct_taxilla_einvoice_ent/static/src/js/open_config.js',
         ],
     },
     'post_init_hook': 'post_init_hook',

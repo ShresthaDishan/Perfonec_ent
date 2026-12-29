@@ -44,7 +44,7 @@ class TaxillaConfig(models.Model):
         related='company_id.taxilla_client_id', readonly=False)
     taxilla_client_secret = fields.Char(
         related='company_id.taxilla_client_secret', readonly=False,
-        groups='pct_taxilla_einvoice.group_taxilla_admin')
+        groups='pct_taxilla_einvoice_ent.group_taxilla_admin')
     taxilla_token_url = fields.Char(
         related='company_id.taxilla_token_url', readonly=True)
     taxilla_outbound_url = fields.Char(
@@ -108,7 +108,7 @@ class TaxillaConfig(models.Model):
         related='company_id.taxilla_transaction_status_url', readonly=True)
     taxilla_webhook_token = fields.Char(
         related='company_id.taxilla_webhook_token', readonly=False,
-        groups='pct_taxilla_einvoice.group_taxilla_admin')
+        groups='pct_taxilla_einvoice_ent.group_taxilla_admin')
 
     # ------------------------------------------------------------------
     # Inbound sync / product mapping
@@ -269,7 +269,7 @@ class TaxillaConfig(models.Model):
         # Not subscribed: same screen, with the contact popup on top.
         return {
             'type': 'ir.actions.client',
-            'tag': 'pct_taxilla_einvoice.open_config',
+            'tag': 'pct_taxilla_einvoice_ent.open_config',
             'params': {
                 'config_action': config_action,
                 'wizard_action': {
@@ -356,7 +356,7 @@ class TaxillaConfig(models.Model):
         right after Configuration (a sibling, never a child of it)."""
         conf = self.env.ref('account.menu_finance_configuration',
                             raise_if_not_found=False)
-        root = self.env.ref('pct_taxilla_einvoice.menu_taxilla_root',
+        root = self.env.ref('pct_taxilla_einvoice_ent.menu_taxilla_root',
                             raise_if_not_found=False)
         if not conf or not root or not conf.parent_id:
             return
