@@ -4,7 +4,10 @@
     'name': 'E-Invoice Add on Module - OESYNC - for Enterprise by Perfonec Computers - UAE E Invoicing 2027',
     'version': '19.0.4.1.0',
     'category': 'Accounting/Localizations/Electronic Invoice',
-    'summary': 'Submit UAE PINT (Peppol) e-invoices and credit notes to the Taxilla Access Point',
+    'summary': 'Submit UAE PINT (Peppol) e-invoices and credit notes to the Taxilla Access Point. '
+               'UAE E-Invoice | UAE E Invoice addon | E Invoice add-on | E Invoice UAE | UAE EInvoice |'
+               'E-Invoicing in UAE | E-Invoicing UAE | E Invoicing UAE | E Invoicing FTA | '
+               'E Invoice FTA | FTA E Invoice | PINT AE',
     'description': """
 UAE e-Invoicing (Peppol PINT AE) connector for Taxilla
 ======================================================
