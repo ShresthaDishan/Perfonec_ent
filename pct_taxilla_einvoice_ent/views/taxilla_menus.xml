@@ -20,7 +20,7 @@
          Configuration menu to a different parent. -->
     <menuitem id="menu_taxilla_root" name="Taxilla E-Invoicing"
               parent="account.menu_finance" sequence="110"
-              groups="pct_taxilla_einvoice.group_taxilla_viewer"/>
+              groups="pct_taxilla_einvoice_ent.group_taxilla_viewer"/>
 
     <menuitem id="menu_taxilla_sync_log" name="Outbound Transmissions"
               parent="menu_taxilla_root" action="action_taxilla_sync_log_outbound"
@@ -38,7 +38,7 @@
     <menuitem id="menu_taxilla_settings" name="Configuration"
               parent="menu_taxilla_root" action="action_taxilla_config"
               sequence="90"
-              groups="pct_taxilla_einvoice.group_taxilla_manager"/>
+              groups="pct_taxilla_einvoice_ent.group_taxilla_manager"/>
 
     <function model="taxilla.config" name="_pct_place_menu"/>
 </odoo>

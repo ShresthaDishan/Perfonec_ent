@@ -65,7 +65,7 @@ class ResCompany(models.Model):
     # role (the module's own role, independent from accounting).
     taxilla_client_secret = PctEncryptedChar(
         string='Client Secret',
-        groups='pct_taxilla_einvoice.group_taxilla_admin',
+        groups='pct_taxilla_einvoice_ent.group_taxilla_admin',
         help="Taxilla client secret issued during on-boarding. Restricted "
              "to the Taxilla Administrator role.",
     )
@@ -182,7 +182,7 @@ class ResCompany(models.Model):
     )
     taxilla_webhook_token = PctEncryptedChar(
         string='Taxilla Webhook Token',
-        groups='pct_taxilla_einvoice.group_taxilla_admin',
+        groups='pct_taxilla_einvoice_ent.group_taxilla_admin',
         help="Token Taxilla uses to authenticate inbound webhook calls to "
              "/taxilla/webhook. Restricted to the Taxilla Administrator "
              "role.",
